@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realm Builder: Incremental</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a24; color: #e0e0e0; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 900px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        h1, h2 { color: #fff; margin-top: 0; text-align: center; }
+        h1 { grid-column: span 2; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 10px; }
+        .panel { background: #242432; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .resource-display { font-size: 18px; margin: 10px 0; font-weight: bold; background: #2d2d3f; padding: 10px; border-radius: 5px; display: flex; justify-content: space-between; }
+        button { background: #4a55a8; color: white; border: none; padding: 10px 15px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background 0.2s, transform 0.05s; width: 100%; margin-bottom: 10px; }
+        button:hover { background: #5a65b8; }
+        button:active { transform: scale(0.98); }
+        button:disabled { background: #444; color: #888; cursor: not-allowed; transform: none; }
+        .building-card { background: #2d2d3f; padding: 12px; border-radius: 6px; margin-bottom: 12px; border-left: 4px solid #4a55a8; }
+        .building-info { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+        .prestige-btn { background: #a84a4a; margin-top: 20px; }
+        .prestige-btn:hover { background: #b85a5a; }
+        .stat { color: #888; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Realm Builder Incremental</h1>
+
+    <!-- Left Panel: Resources & Actions -->
+    <div class="panel">
+        <h2>Resources</h2>
+        <div class="resource-display"><span>🪵 Wood:</span> <span id="wood-txt">0</span></div>
+        <div class="resource-display"><span>🪨 Stone:</span> <span id="stone-txt">0</span></div>
+        <div class="resource-display"><span>🪙 Gold:</span> <span id="gold-txt">0</span></div>
+        <div class="resource-display" style="border: 1px solid #ffd700;"><span>✨ Relics:</span> <span id="relics-txt">0</span></div>
+        
+        <h2 style="margin-top:20px;">Gathering</h2>
+        <button onclick="gather('wood')">Chop Wood (+1)</button>
+        <button onclick="gather('stone')">Mine Stone (+1)</button>
+        
+        <button id="prestige-btn" class="prestige-btn" onclick="prestige()" disabled>
+            Reset for Relics (Requires 1,000 Gold)<br>
+            <span class="stat" id="prestige-gain" style="color: #fff;">+0 Relics (+0% global production)</span>
+        </button>
+    </div>
+
+    <!-- Right Panel: Automation & Upgrades -->
+    <div class="panel">
+        <h2>Structures</h2>
+        
+        <div class="building-card">
+            <div class="building-info"><strong>Lumber Camp</strong> <span id="lumber-count">0</span></div>
+            <div class="stat">Generates +1 Wood/sec</div>
+            <button id="buy-lumber" onclick="buyBuilding('lumber')">Cost: 15 Wood</button>
+        </div>
+
+        <div class="building-card">
+            <div class="building-info"><strong>Quarry</strong> <span id="quarry-count">0</span></div>
+            <div class="stat">Generates +1 Stone/sec</div>
+            <button id="buy-quarry" onclick="buyBuilding('quarry')">Cost: 20 Wood, 10 Stone</button>
+        </div>
+
+        <div class="building-card">
+            <div class="building-info"><strong>Mint</strong> <span id="mint-count">0</span></div>
+            <div class="stat">Melts 2 Stone into 1 Gold/sec</div>
+            <button id="buy-mint" onclick="buyBuilding('mint')">Cost: 50 Wood, 50 Stone</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Game State
+    let game = {
+        wood: 0,
+        stone: 0,
+        gold: 0,
+        relics: 0,
+        buildings: { lumber: 0, quarry: 0, mint: 0 },
+        costs: {
+            lumber: { wood: 15, stone: 0 },
+            quarry: { wood: 20, stone: 10 },
+            mint: { wood: 50, stone: 50 }
+        }
+    };
+
+    // Manual Gather
+    function gather(type) {
+        let multiplier = 1 + (game.relics * 0.1);
+        game[type] += multiplier;
+        updateUI();
+    }
+
+    // Purchase Logic
+    function buyBuilding(type) {
+        let cost = game.costs[type];
+        if (game.wood >= cost.wood && game.stone >= cost.stone) {
+            game.wood -= cost.wood;
+            game.stone -= cost.stone;
+            game.buildings[type]++;
+            
+            // Scaling Costs
+            game.costs[type].wood = Math.round(game.costs[type].wood * 1.35);
+            game.costs[type].stone = Math.round(game.costs[type].stone * 1.35);
+            
+            updateUI();
+        }
+    }
+
+    // Prestige Reset
+    function prestige() {
+        if (game.gold >= 1000) {
+            let gainedRelics = Math.floor(Math.sqrt(game.gold / 1000));
+            game.relics += gainedRelics;
+            
+            // Reset progression progress
+            game.wood = 0;
+            game.stone = 0;
+            game.gold = 0;
+            game.buildings = { lumber: 0, quarry: 0, mint: 0 };
+            game.costs = {
+                lumber: { wood: 15, stone: 0 },
+                quarry: { wood: 20, stone: 10 },
+                mint: { wood: 50, stone: 50 }
+            };
+            updateUI();
+        }
+    }
+
+    // Main Game Loop (Runs 10 times per second for smooth updates)
+    setInterval(() => {
+        let mult = 1 + (game.relics * 0.1); // +10% production per relic
+        
+        // Resource generations per second / 10
+        game.wood += (game.buildings.lumber * 1 * mult) / 10;
+        game.stone += (game.buildings.quarry * 1 * mult) / 10;
+        
+        // Active conversion for Mint
+        let mintCost = (game.buildings.mint * 2) / 10;
+        if (game.stone >= mintCost) {
+            game.stone -= mintCost;
+            game.gold += (game.buildings.mint * 1 * mult) / 10;
+        }
+
+        updateUI();
+    }, 100);
+
+    // Interface Refresh
+    function updateUI() {
+        document.getElementById('wood-txt').textContent = Math.floor(game.wood);
+        document.getElementById('stone-txt').textContent = Math.floor(game.stone);
+        document.getElementById('gold-txt').textContent = Math.floor(game.gold);
+        document.getElementById('relics-txt').textContent = game.relics;
+
+        // Dynamic Building UI
+        document.getElementById('lumber-count').textContent = game.buildings.lumber;
+        document.getElementById('buy-lumber').textContent = `Cost: ${game.costs.lumber.wood} Wood`;
+        document.getElementById('buy-lumber').disabled = game.wood < game.costs.lumber.wood;
+
+        document.getElementById('quarry-count').textContent = game.buildings.quarry;
+        document.getElementById('buy-quarry').textContent = `Cost: ${game.costs.quarry.wood} Wood, ${game.costs.quarry.stone} Stone`;
+        document.getElementById('buy-quarry').disabled = game.wood < game.costs.quarry.wood || game.stone < game.costs.quarry.stone;
+
+        document.getElementById('mint-count').textContent = game.buildings.mint;
+        document.getElementById('buy-mint').textContent = `Cost: ${game.costs.mint.wood} Wood, ${game.costs.mint.stone} Stone`;
+        document.getElementById('buy-mint').disabled = game.wood < game.costs.mint.wood || game.stone < game.costs.mint.stone;
+
+        // Prestige Calculations
+        if (game.gold >= 1000) {
+            let gain = Math.floor(Math.sqrt(game.gold / 1000));
+            document.getElementById('prestige-btn').disabled = false;
+            document.getElementById('prestige-gain').textContent = `+${gain} Relics (+${gain * 10}% bonus)`;
+        } else {
+            document.getElementById('prestige-btn').disabled = true;
+            document.getElementById('prestige-gain').textContent = `Requires 1,000 Gold`;
+        }
+    }
+</script>
+</body>
+</html>
